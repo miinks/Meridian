@@ -231,6 +231,14 @@ dt {
   border-radius: 12px;
 }
 
+.more-credits {
+  margin: 4px 4px 0;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+
 .chip,
 .follow,
 .copy-link {
