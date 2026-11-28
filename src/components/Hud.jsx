@@ -120,6 +120,7 @@ export default function Hud({
                 <button type="button" className="chip" aria-pressed={airborneOnly} onClick={onToggleAirborne}>
                   Hide ground
                 </button>
+                {status.credits ? <p className="more-credits">{status.credits}</p> : null}
               </div>
             ) : null}
           </div>
@@ -131,7 +132,7 @@ export default function Hud({
           <span className="pulse" />
           <div>
             <p className="status-label">{status.label}</p>
-            <p className="status-meta">{status.meta}</p>
+            {status.meta ? <p className="status-meta">{status.meta}</p> : null}
           </div>
         </div>
       </div>
