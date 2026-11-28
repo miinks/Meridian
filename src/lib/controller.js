@@ -161,14 +161,16 @@ export class MeridianController {
 
   // ---- status --------------------------------------------------------------
 
-  creditMeta() {
-    const source = this.authenticated ? "OpenSky signed in" : "OpenSky anonymous";
-    if (this.creditsRemaining == null) return source;
-    return `${source} · ${this.creditsRemaining.toLocaleString()} credits`;
+  creditsLine() {
+    if (this.creditsRemaining == null || !Number.isFinite(this.creditsRemaining)) {
+      return this.authenticated ? "OpenSky signed in" : "OpenSky anonymous";
+    }
+    const who = this.authenticated ? "Signed in" : "Anonymous";
+    return `${who} · ${this.creditsRemaining.toLocaleString()} credits`;
   }
 
-  setStatus(kind, label, meta) {
-    this.cb.onStatus({ kind, label, meta });
+  setStatus(kind, label, meta = "") {
+    this.cb.onStatus({ kind, label, meta, credits: this.creditsLine() });
   }
 
   engage() {
@@ -688,7 +690,7 @@ export class MeridianController {
     if (zoomedOut && !this.following && !this.selectedId) {
       if (this.flights.size) this.ingest([]);
       if (!silent) {
-        this.setStatus("idle", "Zoom in for live traffic", `OpenSky stays in the current view · ${this.creditMeta()}`);
+        this.setStatus("idle", "Zoom in for live traffic", "Live traffic needs a closer view");
       }
       if (this.selectedAirport) this.renderAirportSheet();
       else this.renderSheet(null);
@@ -701,7 +703,6 @@ export class MeridianController {
       this.setStatus(
         "loading",
         this.selectedId ? `Locating ${this.selectedId.toUpperCase()}` : "Listening for traffic",
-        this.creditMeta(),
       );
     }
 
@@ -722,10 +723,10 @@ export class MeridianController {
       const airborne = next.filter((flight) => !flight.onGround).length;
 
       if (this.selectedId && !tracked) {
-        this.setStatus("error", "Not transmitting", this.creditMeta());
+        this.setStatus("error", "Not transmitting");
       } else if (this.following && tracked) {
         const airline = tracked.airlineName || this.airlineName(tracked.callsign);
-        this.setStatus("live", `Tracking ${tracked.callsign}`, airline ? `${airline} · ${this.creditMeta()}` : this.creditMeta());
+        this.setStatus("live", `Tracking ${tracked.callsign}`, airline || "");
         this.followCamera(tracked);
       } else if (this.selectedAirport) {
         this.setStatus("live", this.selectedAirport.iata || this.selectedAirport.ident, this.selectedAirport.name);
@@ -734,10 +735,9 @@ export class MeridianController {
           "live",
           `${airborne.toLocaleString()} airborne in view`,
           `Updated ${new Date(now).toLocaleTimeString([], {
-            hour: "2-digit",
+            hour: "numeric",
             minute: "2-digit",
-            second: "2-digit",
-          })} · ${this.creditMeta()}`,
+          })}`,
         );
       }
 
@@ -762,8 +762,8 @@ export class MeridianController {
     const hex = ICAO.test(needle);
     this.setStatus(
       "loading",
-      hex ? "Looking up ICAO" : `Scanning the world for ${query.trim()}`,
-      hex ? this.creditMeta() : `One-shot world lookup · ${this.creditMeta()}`,
+      hex ? "Looking up this aircraft" : `Scanning the world for ${query.trim()}`,
+      hex ? "" : "Uses extra OpenSky credits",
     );
     this.cb.onResults({ items: [], visible: false });
     this.inflight = true;
@@ -787,7 +787,7 @@ export class MeridianController {
         this.setStatus("live", `${matches.length} worldwide matches`, "Pick one to follow · live traffic stays in view");
       } else {
         this.renderResults(query, [{ kind: "empty", text: `No live match for ${query.trim()}` }]);
-        this.setStatus("error", "Not transmitting", this.creditMeta());
+        this.setStatus("error", "Not transmitting");
       }
     } catch (error) {
       if (error.code === "paused" || this.showQuotaWait() || this.paused) return;
