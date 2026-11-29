@@ -19,6 +19,7 @@ import {
   rememberHintDismissed,
 } from "./lib/hint.js";
 import { AIRPORT_CLICK_LAYERS, airportIndex, installMapLayers, loadAirports, loadRunways, runwayIndex } from "./lib/map.js";
+import { shouldFocusSearchOnKey } from "./lib/search.js";
 import { MeridianController } from "./lib/controller.js";
 import Hud from "./components/Hud.jsx";
 import Sheet from "./components/Sheet.jsx";
@@ -204,12 +205,31 @@ export default function App() {
   };
 
   useEffect(() => {
+    const searchInput = () => document.getElementById("search");
     const onKeyDown = (event) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.defaultPrevented) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
+
+      if (shouldFocusSearchOnKey(event)) {
+        const input = searchInput();
+        if (!input) return;
+        event.preventDefault();
+        input.focus();
+        input.select();
+        return;
+      }
+
+      if (event.key !== "Escape") return;
+      const input = searchInput();
+      const searchFocused = document.activeElement === input;
       if (results.visible) {
         event.preventDefault();
         setResults({ items: [], visible: false });
+        return;
+      }
+      if (searchFocused) {
+        event.preventDefault();
+        input.blur();
         return;
       }
       if (!sheet) return;

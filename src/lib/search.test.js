@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { activateSearchItem, isPickableResult, moveSearchActive } from "./search.js";
+import { activateSearchItem, isEditableTarget, isPickableResult, moveSearchActive, shouldFocusSearchOnKey } from "./search.js";
 
 const items = [
   { kind: "flight", id: "abc" },
@@ -8,6 +8,22 @@ const items = [
   { kind: "airport", id: "KJFK" },
   { kind: "worldwide", query: "UAL" },
 ];
+
+describe("shouldFocusSearchOnKey", () => {
+  it("focuses search on slash unless already typing", () => {
+    assert.equal(shouldFocusSearchOnKey({ key: "/" }), true);
+    assert.equal(shouldFocusSearchOnKey({ key: "/", target: { tagName: "INPUT" } }), false);
+    assert.equal(shouldFocusSearchOnKey({ key: "/", target: { tagName: "DIV", isContentEditable: true } }), false);
+    assert.equal(shouldFocusSearchOnKey({ key: "/", metaKey: true }), false);
+    assert.equal(shouldFocusSearchOnKey({ key: "/", repeat: true }), false);
+    assert.equal(shouldFocusSearchOnKey({ key: "s" }), false);
+  });
+
+  it("treats form fields as editable", () => {
+    assert.equal(isEditableTarget({ tagName: "TEXTAREA" }), true);
+    assert.equal(isEditableTarget({ tagName: "DIV" }), false);
+  });
+});
 
 describe("moveSearchActive", () => {
   it("skips empty rows and wraps", () => {

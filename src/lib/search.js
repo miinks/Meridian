@@ -1,3 +1,16 @@
+export function isEditableTarget(target) {
+  if (!target || typeof target !== "object") return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  return Boolean(target.isContentEditable);
+}
+
+export function shouldFocusSearchOnKey(event) {
+  if (event?.key !== "/" || event.repeat) return false;
+  if (event.altKey || event.ctrlKey || event.metaKey) return false;
+  return !isEditableTarget(event.target);
+}
+
 export function isPickableResult(item) {
   return item?.kind === "flight" || item?.kind === "airport" || item?.kind === "worldwide";
 }
