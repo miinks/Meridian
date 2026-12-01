@@ -479,6 +479,12 @@ dd {
   gap: 6px;
 }
 
+.wx-code {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
 .wx-dot {
   width: 7px;
   height: 7px;
