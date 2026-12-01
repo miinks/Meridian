@@ -10,6 +10,8 @@ import {
   formatMetarVisibility,
   formatMetarWind,
   metarFacts,
+  weatherCategoryCode,
+  weatherCategoryLabel,
 } from "./weather.js";
 
 const vfr = {
@@ -63,15 +65,24 @@ describe("METAR formatting", () => {
 
   it("summarizes category, wind, and weather", () => {
     assert.equal(formatMetarSummary(null), "");
-    assert.equal(formatMetarSummary(vfr), "VFR · 270° 12G20 kt · -RA");
-    assert.equal(formatMetarSummary({ cat: "IFR", wspd: 0 }), "IFR · Calm");
+    assert.equal(formatMetarSummary(vfr), "Good (VFR) · 270° 12G20 kt · -RA");
+    assert.equal(formatMetarSummary({ cat: "IFR", wspd: 0 }), "Poor (IFR) · Calm");
+  });
+
+  it("names flight categories in plain language", () => {
+    assert.equal(weatherCategoryLabel("VFR"), "Good (VFR)");
+    assert.equal(weatherCategoryLabel("LIFR"), "Very poor (LIFR)");
+    assert.equal(weatherCategoryLabel(""), "—");
+    assert.equal(weatherCategoryCode("Good (VFR)"), "VFR");
+    assert.equal(weatherCategoryCode("VFR"), "VFR");
+    assert.equal(weatherCategoryCode("Looking up…"), undefined);
   });
 
   it("builds sheet facts, including empty and loading states", () => {
     assert.deepEqual(metarFacts(null), [["Weather", "Looking up…"]]);
     assert.deepEqual(metarFacts(null, { loaded: true }), [["Weather", "No METAR"]]);
     assert.deepEqual(metarFacts(vfr), [
-      ["Weather", "VFR"],
+      ["Weather", "Good (VFR)"],
       ["Wind", "270° 12G20 kt"],
       ["Visibility", "10+ SM"],
       ["Ceiling", "BKN 500 ft"],

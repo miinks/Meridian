@@ -9,6 +9,25 @@ export const FLT_CAT_PAINT = {
 
 export const FLT_CATS = ["VFR", "MVFR", "IFR", "LIFR"];
 
+export const FLT_CAT_LABELS = {
+  VFR: "Good",
+  MVFR: "Fair",
+  IFR: "Poor",
+  LIFR: "Very poor",
+};
+
+export function weatherCategoryLabel(cat) {
+  const plain = FLT_CAT_LABELS[cat];
+  if (!plain) return cat || "—";
+  return `${plain} (${cat})`;
+}
+
+export function weatherCategoryCode(value) {
+  if (FLT_CATS.includes(value)) return value;
+  const match = /\((VFR|MVFR|IFR|LIFR)\)$/.exec(value || "");
+  return match ? match[1] : undefined;
+}
+
 export function isImportantAirport(airport, runways) {
   return airport?.type === "L" || Boolean(airport?.ident && runways?.has(airport.ident));
 }
@@ -102,14 +121,16 @@ export function formatMetarRaw(metar) {
 
 export function formatMetarSummary(metar) {
   if (!metar) return "";
-  const parts = [metar.cat, formatMetarWind(metar), metar.wx].filter((part) => part && part !== "—");
+  const parts = [metar.cat ? weatherCategoryLabel(metar.cat) : "", formatMetarWind(metar), metar.wx].filter(
+    (part) => part && part !== "—",
+  );
   return parts.join(" · ");
 }
 
 export function metarFacts(metar, { loaded } = {}) {
   if (!metar) return [["Weather", loaded ? "No METAR" : "Looking up…"]];
   return [
-    ["Weather", metar.cat || "—"],
+    ["Weather", weatherCategoryLabel(metar.cat)],
     ["Wind", formatMetarWind(metar)],
     ["Visibility", formatMetarVisibility(metar)],
     ["Ceiling", formatMetarCeiling(metar)],
