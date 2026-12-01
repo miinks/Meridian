@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FOLLOW_HINT } from "../lib/hint.js";
+import { weatherCategoryCode } from "../lib/weather.js";
 
 function flightShareUrl(icao) {
   const url = new URL(location.href);
@@ -79,7 +80,7 @@ export default function Sheet({ sheet, onClose, onToggleFollow, onPickNearby, fo
             }
           >
             <dt>{label}</dt>
-            <dd data-wx={label === "Weather" ? value : undefined}>{value}</dd>
+            <dd data-wx={label === "Weather" ? weatherCategoryCode(value) : undefined}>{value}</dd>
           </div>
         ))}
       </dl>

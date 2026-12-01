@@ -1,4 +1,4 @@
-import { FLT_CATS } from "../lib/weather.js";
+import { FLT_CATS, FLT_CAT_LABELS } from "../lib/weather.js";
 
 export default function Credit() {
   return (
@@ -11,7 +11,8 @@ export default function Credit() {
           {FLT_CATS.map((cat) => (
             <li key={cat}>
               <span className="wx-dot" data-cat={cat} />
-              {cat}
+              <span>{FLT_CAT_LABELS[cat]}</span>
+              <span className="wx-code">{cat}</span>
             </li>
           ))}
         </ul>
