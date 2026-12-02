@@ -30,13 +30,34 @@ async function copyText(text) {
   }
 }
 
+function factClass(label) {
+  if (label === "METAR") return "wide metar";
+  if (label === "Runways" || label === "Typical route" || label === "ETA" || label === "Conditions" || label === "Nearby") return "wide";
+  return undefined;
+}
+
+function FactList({ facts }) {
+  return (
+    <dl>
+      {facts.map(([label, value]) => (
+        <div key={label} className={factClass(label)}>
+          <dt>{label}</dt>
+          <dd data-wx={label === "Weather" ? weatherCategoryCode(value) : undefined}>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export default function Sheet({ sheet, onClose, onToggleFollow, onPickNearby, followHint }) {
   const [copied, setCopied] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const copiedTimer = useRef(0);
   const icao = sheet?.icao || "";
 
   useEffect(() => {
     setCopied(false);
+    setDetailsOpen(false);
     return () => clearTimeout(copiedTimer.current);
   }, [icao]);
 
@@ -67,23 +88,20 @@ export default function Sheet({ sheet, onClose, onToggleFollow, onPickNearby, fo
       <h2>{sheet.callsign}</h2>
       {sheet.airline ? <p className="airline">{sheet.airline}</p> : null}
       <p className="icao">{sheet.icao}</p>
-      <dl>
-        {sheet.facts.map(([label, value]) => (
-          <div
-            key={label}
-            className={
-              label === "METAR"
-                ? "wide metar"
-                : label === "Runways" || label === "Typical route" || label === "ETA"
-                  ? "wide"
-                  : undefined
-            }
+      <FactList facts={sheet.facts} />
+      {isAirport && (sheet.details || []).length > 0 ? (
+        <>
+          {detailsOpen ? <FactList facts={sheet.details} /> : null}
+          <button
+            type="button"
+            className="sheet-details-toggle"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen((open) => !open)}
           >
-            <dt>{label}</dt>
-            <dd data-wx={label === "Weather" ? weatherCategoryCode(value) : undefined}>{value}</dd>
-          </div>
-        ))}
-      </dl>
+            {detailsOpen ? "Hide details" : "Details"}
+          </button>
+        </>
+      ) : null}
       {isAirport ? (
         <ul className="nearby">
           {(sheet.nearby || []).length === 0 ? (
