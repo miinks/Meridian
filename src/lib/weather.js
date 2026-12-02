@@ -127,16 +127,35 @@ export function formatMetarSummary(metar) {
   return parts.join(" · ");
 }
 
+export function formatMetarGlance(metar) {
+  if (!metar) return "";
+  return [formatMetarVisibility(metar), formatMetarCeiling(metar), metar.wx].filter(
+    (part) => part && part !== "—",
+  ).join(" · ");
+}
+
 export function metarFacts(metar, { loaded } = {}) {
-  if (!metar) return [["Weather", loaded ? "No METAR" : "Looking up…"]];
-  return [
+  if (!metar) {
+    return {
+      facts: [["Weather", loaded ? "No METAR" : "Looking up…"]],
+      details: [],
+    };
+  }
+  const glance = formatMetarGlance(metar);
+  const facts = [
     ["Weather", weatherCategoryLabel(metar.cat)],
     ["Wind", formatMetarWind(metar)],
-    ["Visibility", formatMetarVisibility(metar)],
-    ["Ceiling", formatMetarCeiling(metar)],
-    ["Temp / dew", formatMetarTemp(metar)],
-    ["Altimeter", formatMetarAltimeter(metar)],
-    ["Observed", formatMetarTime(metar)],
-    ["METAR", formatMetarRaw(metar)],
   ];
+  if (glance) facts.push(["Conditions", glance]);
+  return {
+    facts,
+    details: [
+      ["Visibility", formatMetarVisibility(metar)],
+      ["Ceiling", formatMetarCeiling(metar)],
+      ["Temp / dew", formatMetarTemp(metar)],
+      ["Altimeter", formatMetarAltimeter(metar)],
+      ["Observed", formatMetarTime(metar)],
+      ["METAR", formatMetarRaw(metar)],
+    ],
+  };
 }

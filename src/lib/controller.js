@@ -259,8 +259,11 @@ export class MeridianController {
       ["IATA", airport.iata || "—"],
       ["Type", airportKindLabel(airport.type)],
     ];
+    let details = [];
     if (metar || isImportantAirport(airport, this.runways)) {
-      facts.push(...metarFacts(metar, { loaded: this.metarLoaded }));
+      const weather = metarFacts(metar, { loaded: this.metarLoaded });
+      facts.push(...weather.facts);
+      details = weather.details;
     }
     if (pairs.length) facts.push(["Runways", pairs.join(" · ")]);
     facts.push(["Nearby", `${airborne.length} airborne · ${onGround.length} on ground`]);
@@ -271,6 +274,7 @@ export class MeridianController {
       airline: airport.name,
       icao: airport.ident,
       facts,
+      details,
       nearby: listed.map(({ flight, km, where }) => ({
         id: flight.id,
         callsign: flight.callsign,

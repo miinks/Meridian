@@ -8,6 +8,7 @@ import {
   formatMetarTemp,
   formatMetarTime,
   formatMetarVisibility,
+  formatMetarGlance,
   formatMetarWind,
   metarFacts,
   weatherCategoryCode,
@@ -78,18 +79,24 @@ describe("METAR formatting", () => {
     assert.equal(weatherCategoryCode("Looking up…"), undefined);
   });
 
-  it("builds sheet facts, including empty and loading states", () => {
-    assert.deepEqual(metarFacts(null), [["Weather", "Looking up…"]]);
-    assert.deepEqual(metarFacts(null, { loaded: true }), [["Weather", "No METAR"]]);
-    assert.deepEqual(metarFacts(vfr), [
-      ["Weather", "Good (VFR)"],
-      ["Wind", "270° 12G20 kt"],
-      ["Visibility", "10+ SM"],
-      ["Ceiling", "BKN 500 ft"],
-      ["Temp / dew", "12°C / 8°C"],
-      ["Altimeter", "29.92 inHg"],
-      ["Observed", "14:07Z"],
-      ["METAR", "KIAH 151407Z 27012G20KT 10SM -RA BKN005 12/08 A2992"],
-    ]);
+  it("builds a short glance and tucks METAR into details", () => {
+    assert.equal(formatMetarGlance(vfr), "10+ SM · BKN 500 ft · -RA");
+    assert.deepEqual(metarFacts(null), { facts: [["Weather", "Looking up…"]], details: [] });
+    assert.deepEqual(metarFacts(null, { loaded: true }), { facts: [["Weather", "No METAR"]], details: [] });
+    assert.deepEqual(metarFacts(vfr), {
+      facts: [
+        ["Weather", "Good (VFR)"],
+        ["Wind", "270° 12G20 kt"],
+        ["Conditions", "10+ SM · BKN 500 ft · -RA"],
+      ],
+      details: [
+        ["Visibility", "10+ SM"],
+        ["Ceiling", "BKN 500 ft"],
+        ["Temp / dew", "12°C / 8°C"],
+        ["Altimeter", "29.92 inHg"],
+        ["Observed", "14:07Z"],
+        ["METAR", "KIAH 151407Z 27012G20KT 10SM -RA BKN005 12/08 A2992"],
+      ],
+    });
   });
 });
