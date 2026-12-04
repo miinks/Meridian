@@ -247,6 +247,8 @@ export default function App() {
       <Hud
         searchValue={searchValue}
         onSearchChange={handleSearchChange}
+        onSearchFocus={() => controllerRef.current?.showRecents()}
+        onSearchBlur={() => controllerRef.current?.hideRecents()}
         onSearchSubmit={() => controllerRef.current?.submitSearch()}
         results={results}
         onPickResult={(id) => controllerRef.current?.pickResult(id)}
