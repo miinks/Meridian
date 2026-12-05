@@ -196,6 +196,12 @@ dt {
   background: transparent;
 }
 
+.results-heading {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .end {
   display: flex;
   align-items: center;
