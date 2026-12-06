@@ -28,6 +28,7 @@ import {
   sameAirport,
 } from "./format.js";
 import { locateUser } from "./camera.js";
+import { readRecents, rememberRecent, recentsToResults } from "./recents.js";
 import { highlightAirport, iconImageExpression, iconSizeExpression, AIRPORT_CLICK_LAYERS } from "./map.js";
 import { formatAircraft, iconFromTypecode } from "./identity.js";
 import { formatMetarSummary, isImportantAirport, METAR_MS, metarFacts } from "./weather.js";
@@ -556,7 +557,44 @@ export class MeridianController {
   setSearchValue(value) {
     this.searchValue = value;
     if (this.worldResults.length) this.worldResults = [];
+    if (!value.trim()) {
+      if (document.activeElement?.id === "search") this.showRecents();
+      else this.cb.onResults({ items: [], visible: false });
+      return;
+    }
     this.renderResults(value);
+  }
+
+  showRecents() {
+    if (this.searchValue.trim()) return;
+    const items = recentsToResults(readRecents());
+    this.cb.onResults({ items, visible: items.length > 0 });
+  }
+
+  hideRecents() {
+    if (this.searchValue.trim()) return;
+    this.cb.onResults({ items: [], visible: false });
+  }
+
+  rememberFlight(flight) {
+    if (!flight) return;
+    rememberRecent({
+      kind: "flight",
+      id: flight.id,
+      callsign: flight.callsign,
+      airline: flight.airlineName || this.airlineName(flight.callsign) || "",
+      country: flight.country || "",
+    });
+  }
+
+  rememberAirport(airport) {
+    if (!airport) return;
+    rememberRecent({
+      kind: "airport",
+      id: airport.ident,
+      code: airport.iata || airport.ident,
+      name: airport.name || "",
+    });
   }
 
   renderResults(query = this.searchValue, extra = []) {
@@ -780,6 +818,7 @@ export class MeridianController {
 
       if (matches.length === 1) {
         this.ingest(matches, { replace: false });
+        this.rememberFlight(matches[0]);
         this.selectFlight(matches[0].id, { fly: true, follow: true });
         this.worldResults = [];
         this.searchValue = "";
@@ -995,6 +1034,7 @@ export class MeridianController {
 
     const flights = this.visibleFlights().filter((flight) => matchesQuery(flight, needle, this.airlines));
     if (flights.length === 1) {
+      this.rememberFlight(flights[0]);
       this.selectFlight(flights[0].id, { fly: true, follow: true });
       this.searchValue = "";
       this.cb.onSearchValue("");
@@ -1016,16 +1056,20 @@ export class MeridianController {
     const pinned = this.worldResults.find((flight) => flight.id === id);
     if (pinned && !this.flights.has(id)) this.ingest([pinned], { replace: false });
     this.worldResults = [];
+    const flight = this.flights.get(id);
+    this.rememberFlight(flight);
     this.selectFlight(id, { fly: true, follow: true });
     this.searchValue = "";
     this.cb.onSearchValue("");
     this.renderResults("");
+    if (!flight && ICAO.test(id)) this.searchWorldwide(id);
   }
 
   pickAirport(ident) {
     const airport = this.airports.find((item) => item.ident === ident);
     if (!airport) return;
 
+    this.rememberAirport(airport);
     this.selectedAirport = airport;
     this.engage();
     this.worldResults = [];

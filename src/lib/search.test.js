@@ -1,6 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { activateSearchItem, isEditableTarget, isPickableResult, moveSearchActive, shouldFocusSearchOnKey } from "./search.js";
+import {
+  activateSearchItem,
+  firstPickableResult,
+  isEditableTarget,
+  isPickableResult,
+  moveSearchActive,
+  shouldFocusSearchOnKey,
+} from "./search.js";
 
 const items = [
   { kind: "flight", id: "abc" },
@@ -62,5 +69,8 @@ describe("activateSearchItem", () => {
   it("knows which rows can be chosen", () => {
     assert.equal(isPickableResult(items[0]), true);
     assert.equal(isPickableResult(items[1]), false);
+    assert.equal(firstPickableResult(items), items[0]);
+    assert.equal(firstPickableResult([{ kind: "heading", text: "Recent" }, ...items]), items[0]);
+    assert.equal(firstPickableResult([{ kind: "empty" }]), null);
   });
 });

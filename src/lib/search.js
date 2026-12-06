@@ -15,6 +15,10 @@ export function isPickableResult(item) {
   return item?.kind === "flight" || item?.kind === "airport" || item?.kind === "worldwide";
 }
 
+export function firstPickableResult(items) {
+  return items?.find(isPickableResult) || null;
+}
+
 export function moveSearchActive(items, from, direction) {
   const indexes = [];
   for (let i = 0; i < items.length; i += 1) {
