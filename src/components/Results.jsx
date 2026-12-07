@@ -12,10 +12,19 @@ export default function Results({ results, activeIndex, onPick, onPickAirport, o
   if (!visible) return null;
 
   return (
-    <ul className="results" id="search-results" role="listbox">
+    <ul className="results" id="search-results" role="listbox" onMouseDown={(event) => event.preventDefault()}>
       {items.map((item, index) => {
         const selected = index === activeIndex;
         const optionId = `search-result-${index}`;
+        if (item.kind === "heading") {
+          return (
+            <li key={`heading-${item.text}`}>
+              <button type="button" id={optionId} disabled className="results-heading">
+                {item.text}
+              </button>
+            </li>
+          );
+        }
         if (item.kind === "flight") {
           return (
             <li key={`flight-${item.id}`}>

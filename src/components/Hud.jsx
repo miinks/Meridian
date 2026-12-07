@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import Results from "./Results.jsx";
-import { activateSearchItem, moveSearchActive } from "../lib/search.js";
+import { activateSearchItem, firstPickableResult, moveSearchActive } from "../lib/search.js";
 
 export default function Hud({
   searchValue,
   onSearchChange,
+  onSearchFocus,
+  onSearchBlur,
   onSearchSubmit,
   results,
   onPickResult,
@@ -69,6 +71,14 @@ export default function Hud({
           aria-activedescendant={activeIndex >= 0 ? `search-result-${activeIndex}` : undefined}
           value={searchValue}
           onChange={(event) => onSearchChange(event.target.value)}
+          onFocus={() => onSearchFocus?.()}
+          onClick={() => onSearchFocus?.()}
+          onBlur={() => {
+            window.setTimeout(() => {
+              if (document.activeElement?.id === "search") return;
+              onSearchBlur?.();
+            }, 0);
+          }}
           onKeyDown={(event) => {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               if (!results.visible || resultItems.length === 0) return;
@@ -79,7 +89,10 @@ export default function Hud({
             }
             if (event.key !== "Enter") return;
             event.preventDefault();
-            if (results.visible && activateSearchItem(resultItems[activeIndex], {
+            const picked = results.visible
+              ? resultItems[activeIndex] || (!searchValue.trim() ? firstPickableResult(resultItems) : null)
+              : null;
+            if (activateSearchItem(picked, {
               onPick: onPickResult,
               onPickAirport: onPickAirport,
               onWorldwide,
