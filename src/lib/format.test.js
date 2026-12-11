@@ -1,6 +1,17 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { distanceKm, formatDistance, headingAgreesWith, routeFacts } from "./format.js";
+import {
+  POLL_MS,
+  distanceKm,
+  easeInterpolation,
+  flightStillMoving,
+  formatDistance,
+  headingAgreesWith,
+  interpolatedCoordinates,
+  interpolationT,
+  routeFacts,
+  routePaintKey,
+} from "./format.js";
 
 const here = { latitude: 40, longitude: -90 };
 const north = { latitude: 41, longitude: -90, code: "ORD" };
@@ -98,5 +109,50 @@ describe("routeFacts", () => {
       routeFacts(plane({ heading: 180, onGround: true }), { destination: south }),
     );
     assert.equal(facts.ETA, "—");
+  });
+});
+
+describe("interpolation", () => {
+  it("clamps progress to 0–1 over the poll window", () => {
+    assert.equal(interpolationT(1_000, 500), 0);
+    assert.equal(interpolationT(1_000, 1_000), 0);
+    assert.equal(interpolationT(1_000, 1_000 + POLL_MS / 2), 0.5);
+    assert.equal(interpolationT(1_000, 1_000 + POLL_MS), 1);
+    assert.equal(interpolationT(1_000, 1_000 + POLL_MS * 2), 1);
+    assert.equal(interpolationT(Number.NaN, 1_000), 1);
+  });
+
+  it("eases toward the latest point", () => {
+    assert.equal(easeInterpolation(0), 0);
+    assert.equal(easeInterpolation(1), 1);
+    assert.equal(easeInterpolation(0.5), 0.5);
+    assert.ok(easeInterpolation(0.25) < 0.25);
+    assert.ok(easeInterpolation(0.75) > 0.75);
+  });
+
+  it("lerps coordinates until the latest point, then idles", () => {
+    const flight = {
+      longitude: -90,
+      latitude: 40,
+      prevLongitude: -91,
+      prevLatitude: 39,
+      receivedAt: 1_000,
+    };
+    assert.deepEqual(interpolatedCoordinates(flight, 1_000), [-91, 39]);
+    assert.deepEqual(interpolatedCoordinates(flight, 1_000 + POLL_MS), [-90, 40]);
+    assert.equal(flightStillMoving(flight, 1_000 + POLL_MS / 2), true);
+    assert.equal(flightStillMoving(flight, 1_000 + POLL_MS), false);
+    assert.equal(flightStillMoving({ ...flight, prevLongitude: -90, prevLatitude: 40 }, 1_000), false);
+    assert.equal(flightStillMoving(null), false);
+  });
+
+  it("reuses a route paint when the plane has barely moved", () => {
+    const origin = { longitude: -118.4, latitude: 33.94 };
+    const dest = { longitude: -87.9, latitude: 41.98 };
+    const a = routePaintKey("abc123", origin, dest, true, [-100.0001, 40.0001]);
+    const b = routePaintKey("abc123", origin, dest, true, [-100.0004, 40.0004]);
+    const c = routePaintKey("abc123", origin, dest, true, [-100.2, 40.2]);
+    assert.equal(a, b);
+    assert.notEqual(a, c);
   });
 });

@@ -1,12 +1,48 @@
 import { lookupAirline, aircraftIcon } from "./identity.js";
 
 export const POLL_MS = 10_000;
+export const PAINT_MS = 80;
 export const LIVE_MIN_ZOOM = 5;
 export const EMPTY = { type: "FeatureCollection", features: [] };
 export const ICAO = /^[a-f0-9]{6}$/i;
 
 export function lerp(from, to, t) {
   return from + (to - from) * t;
+}
+
+export function interpolationT(receivedAt, now = Date.now(), duration = POLL_MS) {
+  if (!Number.isFinite(receivedAt) || duration <= 0) return 1;
+  return Math.min(1, Math.max(0, (now - receivedAt) / duration));
+}
+
+export function easeInterpolation(t) {
+  return t * t * (3 - 2 * t);
+}
+
+export function interpolatedCoordinates(flight, now = Date.now()) {
+  const t = easeInterpolation(interpolationT(flight.receivedAt, now));
+  const prevLon = flight.prevLongitude ?? flight.longitude;
+  const prevLat = flight.prevLatitude ?? flight.latitude;
+  return [lerp(prevLon, flight.longitude, t), lerp(prevLat, flight.latitude, t)];
+}
+
+export function flightStillMoving(flight, now = Date.now()) {
+  if (!flight) return false;
+  const prevLon = flight.prevLongitude ?? flight.longitude;
+  const prevLat = flight.prevLatitude ?? flight.latitude;
+  if (prevLon === flight.longitude && prevLat === flight.latitude) return false;
+  return interpolationT(flight.receivedAt, now) < 1;
+}
+
+export function routePaintKey(selectedId, origin, dest, towardDest, here) {
+  const round = (value) => (Number.isFinite(value) ? value.toFixed(3) : "");
+  return [
+    selectedId || "",
+    origin ? `${round(origin.longitude)},${round(origin.latitude)}` : "",
+    dest ? `${round(dest.longitude)},${round(dest.latitude)}` : "",
+    towardDest ? "1" : "0",
+    here ? `${round(here[0])},${round(here[1])}` : "",
+  ].join("|");
 }
 
 export function distanceKm(lat1, lon1, lat2, lon2) {

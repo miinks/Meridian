@@ -1,9 +1,9 @@
 import {
   POLL_MS,
+  PAINT_MS,
   LIVE_MIN_ZOOM,
   ICAO,
   EMPTY,
-  lerp,
   formatAltitude,
   formatSpeed,
   formatHeading,
@@ -26,6 +26,9 @@ import {
   approachingAirport,
   airportAsPlace,
   sameAirport,
+  interpolatedCoordinates,
+  flightStillMoving,
+  routePaintKey,
 } from "./format.js";
 import { locateUser } from "./camera.js";
 import { readRecents, rememberRecent, recentsToResults } from "./recents.js";
@@ -68,6 +71,10 @@ export class MeridianController {
     this.quotaTimer = 0;
     this.pollTimer = 0;
     this.rafId = 0;
+    this.paintTimer = 0;
+    this.lastPaintAt = 0;
+    this.lastRouteKey = null;
+    this.lastTrailKey = null;
     this.paused = false;
     this.inflight = false;
     this.airports = [];
@@ -216,6 +223,7 @@ export class MeridianController {
       this.rememberTrail(flight);
     }
     this.flights = nextMap;
+    this.schedulePaint({ force: true });
     return now;
   }
 
@@ -387,6 +395,7 @@ export class MeridianController {
         offset: this.sheetOffset(),
       });
     }
+    this.schedulePaint({ force: true });
   }
 
   async lookupAircraft(id) {
@@ -485,7 +494,10 @@ export class MeridianController {
     } catch {
       this.routeCache.set(key, null);
     }
-    if (this.selectedId === flight.id) this.renderSheet(this.flights.get(flight.id) || null);
+    if (this.selectedId === flight.id) {
+      this.renderSheet(this.flights.get(flight.id) || null);
+      this.schedulePaint({ force: true });
+    }
   }
 
   // ---- results dropdown ----------------------------------------------------
@@ -844,63 +856,99 @@ export class MeridianController {
 
   // ---- animation frame -----------------------------------------------------
 
-  paintFlights() {
+  schedulePaint({ force = false } = {}) {
+    if (force) {
+      if (this.paintTimer) {
+        clearTimeout(this.paintTimer);
+        this.paintTimer = 0;
+      }
+      this.lastPaintAt = 0;
+    }
+    if (this.rafId || this.paintTimer) return;
+    this.rafId = requestAnimationFrame(() => this.tickPaint());
+  }
+
+  tickPaint() {
+    this.rafId = 0;
+    if (typeof document !== "undefined" && document.hidden) return;
+    const now = Date.now();
+    const wait = this.lastPaintAt ? PAINT_MS - (now - this.lastPaintAt) : 0;
+    if (wait > 0) {
+      this.paintTimer = setTimeout(() => {
+        this.paintTimer = 0;
+        this.schedulePaint();
+      }, wait);
+      return;
+    }
+    this.lastPaintAt = now;
+    if (this.paintFlights(now)) this.schedulePaint();
+  }
+
+  onVisibilityChange() {
+    if (typeof document !== "undefined" && document.hidden) return;
+    this.schedulePaint();
+  }
+
+  paintFlights(now = Date.now()) {
     const source = this.map.getSource("flights");
     const trailSource = this.map.getSource("trails");
-    if (!source) return;
+    if (!source) return false;
 
-    const now = Date.now();
-    const features = this.visibleFlights().map((flight) => {
-      const t = Math.min(1, (now - flight.receivedAt) / POLL_MS);
-      const eased = t * t * (3 - 2 * t);
-      return {
-        type: "Feature",
-        properties: {
-          id: flight.id,
-          callsign: flight.callsign,
-          heading: flight.heading,
-          onGround: flight.onGround,
-          icon: flight.icon || "jet",
-        },
-        geometry: {
-          type: "Point",
-          coordinates: [
-            lerp(flight.prevLongitude, flight.longitude, eased),
-            lerp(flight.prevLatitude, flight.latitude, eased),
-          ],
-        },
-      };
-    });
+    const flights = this.visibleFlights();
+    const features = flights.map((flight) => ({
+      type: "Feature",
+      properties: {
+        id: flight.id,
+        callsign: flight.callsign,
+        heading: flight.heading,
+        onGround: flight.onGround,
+        icon: flight.icon || "jet",
+      },
+      geometry: {
+        type: "Point",
+        coordinates: interpolatedCoordinates(flight, now),
+      },
+    }));
     source.setData({ type: "FeatureCollection", features });
 
     const trail = this.selectedId ? this.trails.get(this.selectedId) || [] : [];
-    trailSource.setData({
-      type: "FeatureCollection",
-      features:
-        trail.length > 1
-          ? [
-              {
-                type: "Feature",
-                properties: {},
-                geometry: { type: "LineString", coordinates: trail },
-              },
-            ]
-          : [],
-    });
+    const last = trail[trail.length - 1];
+    const trailKey = this.selectedId && trail.length > 1 ? `${this.selectedId}:${trail.length}:${last?.[0]},${last?.[1]}` : "";
+    if (trailSource && trailKey !== this.lastTrailKey) {
+      this.lastTrailKey = trailKey;
+      trailSource.setData({
+        type: "FeatureCollection",
+        features:
+          trail.length > 1
+            ? [
+                {
+                  type: "Feature",
+                  properties: {},
+                  geometry: { type: "LineString", coordinates: trail },
+                },
+              ]
+            : [],
+      });
+    }
 
     const routeSource = this.map.getSource("route");
-    if (!routeSource) return;
+    const stillMoving = flights.some((flight) => flightStillMoving(flight, now));
+    if (!routeSource) return stillMoving;
+
     const selected = this.selectedId ? this.flights.get(this.selectedId) : null;
     const route = selected ? this.resolvedRoute(selected) : null;
     const origin = route?.origin;
     const dest = route?.destination;
-    if (!selected || (!origin && !dest)) {
+    const selectedFeature = selected ? features.find((feature) => feature.properties.id === selected.id) : null;
+    const here = selectedFeature?.geometry.coordinates || (selected ? [selected.longitude, selected.latitude] : null);
+    const towardDest = Boolean(dest && headingAgreesWith(selected, dest));
+    const nextRouteKey = !selected || (!origin && !dest) ? "" : routePaintKey(selected.id, origin, dest, towardDest, here);
+    if (nextRouteKey === this.lastRouteKey) return stillMoving;
+    this.lastRouteKey = nextRouteKey;
+    if (!nextRouteKey) {
       routeSource.setData(EMPTY);
-      return;
+      return stillMoving;
     }
-    const selectedFeature = features.find((feature) => feature.properties.id === selected.id);
-    const here = selectedFeature?.geometry.coordinates || [selected.longitude, selected.latitude];
-    const towardDest = dest && headingAgreesWith(selected, dest);
     routeSource.setData({
       type: "FeatureCollection",
       features: [
@@ -908,6 +956,7 @@ export class MeridianController {
         ...(towardDest ? this.routeLineFeatures("dest", here, [dest.longitude, dest.latitude]) : []),
       ],
     });
+    return stillMoving;
   }
 
   routeLineFeatures(kind, from, to) {
@@ -955,6 +1004,7 @@ export class MeridianController {
   setAirborneOnly(value) {
     this.airborneOnly = value;
     this.renderResults(this.searchValue);
+    this.schedulePaint({ force: true });
   }
 
   async locateMe() {
@@ -1201,11 +1251,9 @@ export class MeridianController {
     this.refreshMetar();
     this.pollTimer = setInterval(() => this.refresh(), POLL_MS);
     this.metarTimer = setInterval(() => this.refreshMetar(), METAR_MS);
-    const tick = () => {
-      this.paintFlights();
-      this.rafId = requestAnimationFrame(tick);
-    };
-    this.rafId = requestAnimationFrame(tick);
+    this.visibilityHandler = () => this.onVisibilityChange();
+    document.addEventListener("visibilitychange", this.visibilityHandler);
+    this.schedulePaint();
   }
 
   destroy() {
@@ -1213,6 +1261,13 @@ export class MeridianController {
     if (this.pollTimer) clearInterval(this.pollTimer);
     if (this.metarTimer) clearInterval(this.metarTimer);
     if (this.moveTimer) clearTimeout(this.moveTimer);
+    if (this.paintTimer) clearTimeout(this.paintTimer);
     if (this.rafId) cancelAnimationFrame(this.rafId);
+    this.rafId = 0;
+    this.paintTimer = 0;
+    if (this.visibilityHandler) {
+      document.removeEventListener("visibilitychange", this.visibilityHandler);
+      this.visibilityHandler = null;
+    }
   }
 }
