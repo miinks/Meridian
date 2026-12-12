@@ -1,25 +1,23 @@
-import { AIRLINES_ICAO, AIRLINES_IATA } from "../data/airlines.js";
-
 const REGISTRATION = /^(N[0-9]|[A-Z]-[A-Z]|C[A-Z][0-9]|VH[A-Z]|JA[0-9A-Z]|B-[0-9]|HL[0-9]|RP-C)/;
 
-export function lookupAirline(callsign) {
+export function lookupAirline(callsign, airlines = {}) {
   const cs = (callsign || "").trim().toUpperCase().replace(/\s+/g, "");
-  if (!cs || REGISTRATION.test(cs)) return null;
+  if (!cs || REGISTRATION.test(cs) || !airlines) return null;
 
   const icao = cs.match(/^([A-Z]{3})(\d)/);
-  if (icao && AIRLINES_ICAO[icao[1]]) {
+  if (icao && airlines[icao[1]]) {
     const number = cs.slice(3).replace(/^0+/, "") || cs.slice(3);
-    return { code: icao[1], name: AIRLINES_ICAO[icao[1]], flight: `${AIRLINES_ICAO[icao[1]]} ${number}` };
+    return { code: icao[1], name: airlines[icao[1]], flight: `${airlines[icao[1]]} ${number}` };
   }
 
-  if (/^[A-Z]{3}$/.test(cs) && AIRLINES_ICAO[cs]) {
-    return { code: cs, name: AIRLINES_ICAO[cs], flight: AIRLINES_ICAO[cs] };
+  if (/^[A-Z]{3}$/.test(cs) && airlines[cs]) {
+    return { code: cs, name: airlines[cs], flight: airlines[cs] };
   }
 
-  const iata = cs.match(/^([A-Z]{2})(\d)/);
-  if (iata && AIRLINES_IATA[iata[1]]) {
+  const iata = cs.match(/^([A-Z0-9]{2})(\d)/);
+  if (iata && airlines[iata[1]]) {
     const number = cs.slice(2).replace(/^0+/, "") || cs.slice(2);
-    return { code: iata[1], name: AIRLINES_IATA[iata[1]], flight: `${AIRLINES_IATA[iata[1]]} ${number}` };
+    return { code: iata[1], name: airlines[iata[1]], flight: `${airlines[iata[1]]} ${number}` };
   }
 
   return null;

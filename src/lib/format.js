@@ -286,12 +286,12 @@ export function routeFacts(flight, route) {
   return facts;
 }
 
-export function parseFlight(row) {
+export function parseFlight(row, airlines) {
   const [id, rawCallsign, country, , , lon, lat, altitude, onGround, speed, heading, verticalRate, , , squawk, , , category] =
     row;
   if (lon == null || lat == null) return null;
   const callsign = (rawCallsign || "").trim() || id.toUpperCase();
-  const airline = lookupAirline(callsign);
+  const airline = lookupAirline(callsign, airlines);
   const cat = Number(category);
   return {
     id,
@@ -340,14 +340,7 @@ export async function loadAirlines() {
 }
 
 export function airlineFromCallsign(callsign, airlines = {}) {
-  const text = String(callsign || "")
-    .trim()
-    .toUpperCase();
-  const icao = text.match(/^([A-Z]{3})/);
-  if (icao && airlines[icao[1]]) return airlines[icao[1]];
-  const iata = text.match(/^([A-Z0-9]{2})(?=\d)/);
-  if (iata && airlines[iata[1]]) return airlines[iata[1]];
-  return "";
+  return lookupAirline(callsign, airlines)?.name || "";
 }
 
 export function matchesQuery(flight, needle, airlines = {}) {

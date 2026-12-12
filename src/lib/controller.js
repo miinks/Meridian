@@ -33,7 +33,7 @@ import {
 import { locateUser } from "./camera.js";
 import { readRecents, rememberRecent, recentsToResults } from "./recents.js";
 import { highlightAirport, iconImageExpression, iconSizeExpression, AIRPORT_CLICK_LAYERS } from "./map.js";
-import { formatAircraft, iconFromTypecode } from "./identity.js";
+import { formatAircraft, iconFromTypecode, lookupAirline } from "./identity.js";
 import { formatMetarSummary, isImportantAirport, METAR_MS, metarFacts } from "./weather.js";
 
 const noop = () => {};
@@ -549,6 +549,14 @@ export class MeridianController {
 
   setAirlines(airlines) {
     this.airlines = airlines || {};
+    for (const [id, flight] of this.flights) {
+      const airline = lookupAirline(flight.callsign, this.airlines);
+      this.flights.set(id, {
+        ...flight,
+        airlineName: airline?.name || "",
+        airlineFlight: airline?.flight || "",
+      });
+    }
     if (this.searchValue) this.renderResults(this.searchValue);
     if (this.selectedAirport) this.renderAirportSheet();
     else if (this.selectedId) this.renderSheet(this.flights.get(this.selectedId) || null);
@@ -701,7 +709,7 @@ export class MeridianController {
     if (!response.ok) throw new Error(`OpenSky returned ${response.status}`);
     const extras = payload?.aircraft || {};
     return (payload?.states || [])
-      .map(parseFlight)
+      .map((row) => parseFlight(row, this.airlines))
       .filter(Boolean)
       .map((flight) => {
         const extra = extras[flight.id] || extras[flight.id?.toLowerCase()];
